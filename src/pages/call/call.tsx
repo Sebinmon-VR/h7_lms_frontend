@@ -48,6 +48,7 @@ import { useTheme } from '@/providers/theme-provider'
 import { PRESENT_ACCEPT, Whiteboard } from './whiteboard'
 import { ReactionLayer, ReactionPicker, useClassReactions } from './reactions'
 import { isStrongDevice, startingLiveVideos, useCallLoad } from './load-control'
+import { DeviceRecovery, type MediaDiagnostics } from './device-recovery'
 import { RegisterPanel, usePeriodRegister } from './register-panel'
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { SplitRoomButtons, subjectWords, usesSplitRooms } from '@/components/domain/class-room'
@@ -571,53 +572,20 @@ export default function CallPage() {
         }
       }
 
-      // A microphone that stops sending sound in the middle of a class (another app took it,
-      // or the device stalled) is silence for whoever is listening - for the whole class when
-      // it is the teacher's. The call only says so on screen; here it is started again by
-      // itself, by muting and unmuting, which asks the device for a fresh microphone. That
-      // happens at most three times in five minutes; after that the person is told what to
-      // check. On a teacher's device a stopped microphone or a frozen camera also means the
-      // device is past its limit, so their grid drops to the fewest live videos and their
-      // effects go off. Grade 2's teacher had both, every few minutes, 16-18 Nov.
-      let micFailing = false
-      let cameraFrozen = false
-      let micRestarts: number[] = []
-      let toldAboutMic = false
-      const restartMic = () => {
-        const now = Date.now()
-        micRestarts = micRestarts.filter((t) => now - t < 5 * 60_000)
-        if (micRestarts.length >= 3) {
-          if (!toldAboutMic) {
-            toldAboutMic = true
-            toast.warning(
-              'Your microphone keeps stopping, so the class may not hear you. Close other apps that use it (WhatsApp, Zoom, Google Meet), or plug in earphones with a microphone.',
-              { duration: 20_000 },
-            )
-          }
-          return
-        }
-        micRestarts.push(now)
-        void (async () => {
-          try {
-            await callAdapter.mute()
-            await callAdapter.unmute()
-          } catch (error) {
-            console.warn('The microphone could not be restarted', error)
-          }
-        })()
-      }
-      const watchDevices = (
-        media: Record<string, { value: number | boolean } | undefined> | undefined,
-        isMuted: boolean,
-      ) => {
-        const failingNow = media?.microphoneNotFunctioning?.value === true
-        const frozenNow = media?.cameraFreeze?.value === true
-        if (session.is_host && ((failingNow && !micFailing) || (frozenNow && !cameraFrozen))) relieveRef.current()
-        // Newly stopped, or still stopped a while after the last restart.
-        const lastRestart = micRestarts[micRestarts.length - 1] ?? 0
-        if (failingNow && !isMuted && (!micFailing || Date.now() - lastRestart > 15_000)) restartMic()
-        micFailing = failingNow
-        cameraFrozen = frozenNow
+      // The person's own microphone and camera, brought back by themselves when the device
+      // lets go of them (device-recovery.ts). On a teacher's device a stopped microphone or a
+      // frozen camera also means the device is past its limit, so their grid drops to the
+      // fewest live videos and their effects go off. Grade 2's teacher had both, every few
+      // minutes, 16-18 Nov.
+      const devices = new DeviceRecovery({
+        controls: callAdapter,
+        isGone: () => cancelled,
+        warn: (message) => toast.warning(message, { duration: 20_000 }),
+      })
+      adapter.on('mutedByOthers', () => devices.mutedByOthers())
+      const watchDevices = (media: MediaDiagnostics, isMuted: boolean) => {
+        const change = devices.update(media, isMuted)
+        if (session.is_host && (change.microphoneStopped || change.cameraFroze)) relieveRef.current()
       }
 
       let screenSharing = false
