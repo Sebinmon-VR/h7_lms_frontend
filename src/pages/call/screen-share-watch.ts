@@ -94,6 +94,24 @@ export function browserLabel(ua: string = navigator.userAgent): string {
   return `${phone} ${found}`
 }
 
+/**
+ * What the person is told when the teacher's screen has not appeared on their device.
+ *
+ * Until 4 Dec the stuck screen was only recorded, and the student sat looking at "Loading".
+ * The records name the commonest causes: the Samsung browser receives the picture and cannot
+ * draw it (KG2 and Grade 3), and a years-old Chrome (Grade 2's Chrome 103) never asks for it.
+ */
+export function stuckShareAdvice(ua: string = navigator.userAgent): string {
+  if (/SamsungBrowser\//.test(ua)) {
+    return "The Samsung browser can't show the teacher's screen. Open this class in Google Chrome instead."
+  }
+  const chrome = Number(ua.match(/Chrome\/(\d+)/)?.[1] ?? 0)
+  if (chrome && chrome < 120 && !/EdgA?\/|OPR\//.test(ua)) {
+    return "Your Chrome is out of date, so the teacher's screen may not show. Update Google Chrome, then join again."
+  }
+  return "The teacher's screen is not showing on this device. Reload the page; if it still does not show, open this class in Google Chrome."
+}
+
 /** The numbers behind a "shared screen not loading" record: short, one line. */
 export function describeStuck(stuck: StuckShare, videosArriving: number, device: string): string {
   const s = stuck.stats

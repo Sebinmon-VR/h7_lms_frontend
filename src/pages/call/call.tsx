@@ -49,6 +49,7 @@ import { PRESENT_ACCEPT, Whiteboard } from './whiteboard'
 import { ReactionLayer, ReactionPicker, useClassReactions } from './reactions'
 import { isStrongDevice, startingLiveVideos, useCallLoad } from './load-control'
 import { DeviceRecovery, type MediaDiagnostics } from './device-recovery'
+import { stuckShareAdvice } from './screen-share-watch'
 import { RegisterPanel, usePeriodRegister } from './register-panel'
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { SplitRoomButtons, subjectWords, usesSplitRooms } from '@/components/domain/class-room'
@@ -749,6 +750,8 @@ export default function CallPage() {
     saveData: phase.name === 'ready' && !hosting && kind !== 'exam',
     onIssue: (name, value, detail) => {
       if (kind) void callsApi.issue(kind, entityId, name, value, detail).catch(() => undefined)
+      // Reported once per shared screen; the person is told what to do, not left on "Loading".
+      if (name === 'screenShareNotLoading') toast.warning(stuckShareAdvice(), { duration: 20_000 })
     },
     onLowestLevelStrain: () => {
       if (!readyAdapter) return
