@@ -285,7 +285,7 @@ export function TopicFormPage({
               <Field
                 id="topic-attachments"
                 label="Notes, images and voice"
-                hint="Students see these with the topic in their syllabus. Notes can be any document; a voice note is recorded right here."
+                hint="Students see these with the topic in their syllabus. Notes can be any document. Record a voice note here, or add a song or voice file from your phone or computer."
               >
                 <div className="space-y-3">
                   {target && target.attachments.length > 0 && (

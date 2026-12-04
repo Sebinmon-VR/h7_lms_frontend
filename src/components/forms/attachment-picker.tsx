@@ -22,7 +22,8 @@ import { Button } from '@/components/ui/button'
  * created first and its attachments uploaded after — and the list shows what
  * is already stored. Voice notes are recorded here, in the browser, with the
  * MediaRecorder API; a phone or laptop microphone is all a teacher needs to
- * leave a two-minute recap for the class.
+ * leave a two-minute recap for the class. A song or voice clip already saved
+ * on the device is added with "Add audio file".
  */
 
 export type AttachmentKind = 'NOTE' | 'IMAGE' | 'AUDIO'
@@ -37,6 +38,14 @@ export type PendingAttachment = {
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|heic|heif|bmp|svg|avif)$/i
 const AUDIO_EXT = /\.(webm|weba|m4a|mp3|wav|ogg|oga|aac|opus|amr|3gp)$/i
+
+/**
+ * A song or voice clip already on the device - a phone's recorder app, a WhatsApp voice
+ * note, a downloaded MP3. Until 4 Dec the picker only recorded live, so a Music teacher
+ * could not attach the song she had recorded earlier. The extensions are listed as well as
+ * `audio/*` because some phones give .opus or .amr files no audio type.
+ */
+const AUDIO_ACCEPT = 'audio/*,.mp3,.m4a,.wav,.ogg,.oga,.aac,.opus,.amr,.3gp,.webm,.weba'
 
 export function attachmentKind(file: { type?: string | null; name?: string | null }): AttachmentKind {
   const type = (file.type ?? '').toLowerCase()
@@ -184,6 +193,7 @@ export function AttachmentPicker({
   const [error, setError] = React.useState<string | null>(null)
   const notesInput = React.useRef<HTMLInputElement>(null)
   const imageInput = React.useRef<HTMLInputElement>(null)
+  const audioInput = React.useRef<HTMLInputElement>(null)
 
   const add = (files: FileList | File[] | null) => {
     if (!files) return
@@ -246,6 +256,17 @@ export function AttachmentPicker({
             e.target.value = ''
           }}
         />
+        <input
+          ref={audioInput}
+          type="file"
+          multiple
+          className="sr-only"
+          accept={AUDIO_ACCEPT}
+          onChange={(e) => {
+            add(e.target.files)
+            e.target.value = ''
+          }}
+        />
         <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => notesInput.current?.click()}>
           <Paperclip />
           Attach notes
@@ -253,6 +274,10 @@ export function AttachmentPicker({
         <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => imageInput.current?.click()}>
           <ImageIcon />
           Add images
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => audioInput.current?.click()}>
+          <FileAudio />
+          Add audio file
         </Button>
         <Button
           type="button"
